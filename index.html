@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XSS Practice Lab — Intentionally Vulnerable</title>
+  <style>
+    :root { color-scheme: dark; --bg:#101827; --panel:#182438; --ink:#e8eef8; --muted:#a9b7ca; --accent:#66d9c2; --warning:#ffcc66; }
+    * { box-sizing: border-box; }
+    body { margin:0; font:16px/1.6 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+    header { padding:48px 20px 32px; text-align:center; background:linear-gradient(135deg,#172b46,#203d50); }
+    header h1 { margin:0 0 8px; font-size:clamp(2rem,5vw,3rem); }
+    header p { color:var(--muted); margin:0 auto; max-width:760px; }
+    main { width:min(1000px, calc(100% - 32px)); margin:28px auto 60px; }
+    .notice { border:1px solid #a87928; background:#3a2d18; padding:16px 18px; border-radius:12px; margin-bottom:22px; }
+    .notice strong { color:var(--warning); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; }
+    section { background:var(--panel); border:1px solid #2a3b53; border-radius:14px; padding:20px; min-width:0; }
+    h2 { margin:0 0 8px; font-size:1.25rem; color:var(--accent); }
+    p, small { color:var(--muted); }
+    label { display:block; margin:14px 0 6px; font-weight:600; }
+    input, textarea { width:100%; padding:11px 12px; border-radius:8px; border:1px solid #53657d; background:#0e1725; color:var(--ink); font:inherit; }
+    textarea { min-height:90px; resize:vertical; }
+    button { margin-top:12px; padding:10px 15px; border:0; border-radius:8px; background:var(--accent); color:#09211d; font-weight:700; cursor:pointer; }
+    button.secondary { background:#344760; color:var(--ink); }
+    .output { margin-top:14px; padding:12px; min-height:48px; border-radius:8px; background:#0e1725; overflow-wrap:anywhere; }
+    code { color:#b8e7dc; background:#0c1420; padding:2px 5px; border-radius:4px; }
+    .tag { display:inline-block; color:#10221f; background:var(--accent); padding:2px 8px; border-radius:20px; font-size:.75rem; font-weight:800; }
+    footer { text-align:center; color:var(--muted); padding:0 20px 30px; }
+    a { color:var(--accent); }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="tag">TRAINING LAB</span>
+    <h1>Cross-Site Scripting (XSS) Practice</h1>
+    <p>A deliberately insecure, self-contained page for learning how unsafe handling of untrusted input can lead to XSS.</p>
+  </header>
+
+  <main>
+    <div class="notice">
+      <strong>Safety notice:</strong> This page is intentionally vulnerable. Use it only as a learning exercise in an isolated test environment.
+      Do not enter passwords, personal information, or real user data. If you publish it with GitHub Pages, anyone with the URL may be able to run scripts in their own browser on that page. This lab uses harmless alert-only demonstrations and does not transmit input to a server.
+    </div>
+
+    <div class="grid">
+      <section>
+        <h2>1. Reflected XSS</h2>
+        <p>The value in the URL query string is inserted into the page using <code>innerHTML</code> without sanitization.</p>
+        <p>Try adding a <code>?name=...</code> parameter to this page's URL, or use the field below.</p>
+        <label for="reflectedName">Name (untrusted input)</label>
+        <input id="reflectedName" placeholder="Try a harmless HTML/script test">
+        <button onclick="showReflected()">Render greeting</button>
+        <div class="output" id="reflectedOutput">Your greeting will appear here.</div>
+        <small>URL example: <code>?name=Student</code></small>
+      </section>
+
+      <section>
+        <h2>2. Stored XSS (browser-local)</h2>
+        <p>This simulates stored XSS using <code>localStorage</code>. The comment is saved in your own browser, then rendered unsafely when the page loads.</p>
+        <label for="commentInput">Practice comment</label>
+        <textarea id="commentInput" placeholder="Enter a test comment"></textarea>
+        <button onclick="saveComment()">Save comment</button>
+        <button class="secondary" onclick="clearComment()">Clear saved comment</button>
+        <div class="output" id="commentOutput">No saved comment yet.</div>
+        <small>It is stored only in this browser, not on a server.</small>
+      </section>
+
+      <section>
+        <h2>3. DOM-based XSS</h2>
+        <p>The script reads the URL fragment (the part after <code>#</code>) and writes it into the page with <code>innerHTML</code>.</p>
+        <p>Change the fragment in the address bar, for example: <code>#hello</code>.</p>
+        <div class="output" id="domOutput">The URL fragment will appear here.</div>
+        <button class="secondary" onclick="location.hash = 'Hello%20learner'">Set a safe example fragment</button>
+      </section>
+
+      <section>
+        <h2>4. HTML attribute context</h2>
+        <p>This example puts untrusted text inside an HTML attribute string. It demonstrates why context-aware encoding matters.</p>
+        <label for="attributeInput">Link label</label>
+        <input id="attributeInput" placeholder="Enter a link label">
+        <button onclick="renderAttribute()">Create demo link</button>
+        <div class="output" id="attributeOutput">The demo link will appear here.</div>
+      </section>
+    </div>
+
+    <section style="margin-top:18px">
+      <h2>What to investigate</h2>
+      <ul>
+        <li><strong>Reflected XSS:</strong> Can data from the request URL become executable markup in the response?</li>
+        <li><strong>Stored XSS:</strong> Can saved untrusted content execute when another page view renders it?</li>
+        <li><strong>DOM-based XSS:</strong> Does client-side JavaScript move untrusted data into an unsafe DOM sink?</li>
+        <li><strong>Context:</strong> Does the input land in HTML text, an attribute, a URL, or JavaScript? Each context needs the correct defense.</li>
+      </ul>
+      <p><strong>Defensive lesson:</strong> Prefer <code>textContent</code> for plain text, avoid building HTML with string concatenation, validate data, and use context-appropriate output encoding. A Content Security Policy is an additional layer, not a substitute for safe DOM handling.</p>
+    </section>
+  </main>
+
+  <footer>Educational demo only · No backend · No external scripts · No data exfiltration</footer>
+
+  <script>
+    // INTENTIONALLY VULNERABLE: reflected input reaches an HTML parsing sink.
+    function showReflected() {
+      const value = document.getElementById('reflectedName').value;
+      document.getElementById('reflectedOutput').innerHTML = 'Hello, ' + value + '!';
+    }
+
+    // INTENTIONALLY VULNERABLE: browser-local "stored" content is rendered as HTML.
+    function saveComment() {
+      localStorage.setItem('xssLabComment', document.getElementById('commentInput').value);
+      renderStoredComment();
+    }
+    function renderStoredComment() {
+      const saved = localStorage.getItem('xssLabComment');
+      document.getElementById('commentOutput').innerHTML =
+        saved === null ? 'No saved comment yet.' : 'Saved comment: ' + saved;
+    }
+    function clearComment() {
+      localStorage.removeItem('xssLabComment');
+      renderStoredComment();
+    }
+
+    // INTENTIONALLY VULNERABLE: URL fragment flows into innerHTML.
+    function renderFragment() {
+      const fragment = decodeURIComponent(location.hash.slice(1));
+      document.getElementById('domOutput').innerHTML =
+        fragment ? 'Fragment content: ' + fragment : 'The URL fragment will appear here.';
+    }
+
+    // INTENTIONALLY VULNERABLE: untrusted input is concatenated into an attribute.
+    function renderAttribute() {
+      const value = document.getElementById('attributeInput').value;
+      document.getElementById('attributeOutput').innerHTML =
+        '<a href="#" title="' + value + '">Demo link</a>';
+    }
+
+    window.addEventListener('hashchange', renderFragment);
+    window.addEventListener('DOMContentLoaded', () => {
+      const params = new URLSearchParams(location.search);
+      if (params.has('name')) {
+        document.getElementById('reflectedName').value = params.get('name');
+        showReflected();
+      }
+      renderStoredComment();
+      renderFragment();
+    });
+  </script>
+</body>
+</html>
